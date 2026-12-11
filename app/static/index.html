@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CIFAKE AI Detector — ResNet-18 Forensics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+
+  <div class="page-shell">
+    <header class="topbar reveal-on-scroll is-visible">
+      <div class="brand">
+        <div class="brand-mark neu-raised-sm" aria-hidden="true">
+          <span class="brand-dot"></span>
+        </div>
+        <div>
+          <span class="brand-title">CIFAKE</span>
+          <span class="brand-sub">ResNet-18 Inspector</span>
+        </div>
+      </div>
+
+      <div class="status-pill neu-inset-sm" id="modelStatusPill" role="status" aria-live="polite">
+        <span class="status-led" id="statusLed"></span>
+        <span class="status-text" id="statusText">Checking checkpoint status...</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero Section with staggered text animations -->
+      <section class="hero">
+        <div class="eyebrow neu-raised-sm reveal-on-scroll is-visible">
+          <span class="eyebrow-pulse"></span>
+          <span>32×32 Deepfake &amp; Diffusion Classifier</span>
+        </div>
+
+        <h1 class="hero-title" aria-label="Detect AI-Generated vs. Real Imagery">
+          <span class="word-mask"><span class="word-reveal" style="--word-i: 0;">Detect</span></span>
+          <span class="word-mask"><span class="word-reveal accent-shimmer" style="--word-i: 1;">AI-Generated</span></span>
+          <span class="word-mask"><span class="word-reveal" style="--word-i: 2;">vs.</span></span>
+          <span class="word-mask"><span class="word-reveal" style="--word-i: 3;">Real</span></span>
+          <span class="word-mask"><span class="word-reveal" style="--word-i: 4;">Imagery</span></span>
+        </h1>
+
+        <p class="hero-subtitle text-fade-in">
+          Drop any image into the tactile inspection deck below. Images are normalized with
+          ImageNet statistics and evaluated via our CIFAR-adapted ResNet-18 backbone.
+        </p>
+
+        <!-- Dynamic Checkpoint Fallback Banner -->
+        <div class="checkpoint-banner neu-raised hidden" id="fallbackBanner" role="alert">
+          <div class="banner-icon neu-inset-sm" aria-hidden="true">!</div>
+          <div class="banner-body">
+            <strong>Checkpoint Not Loaded Yet — Demo / Fallback Mode Active</strong>
+            <p id="fallbackBannerMessage">
+              <code>saved_models/resnet18_cifake.pth</code> was not found on startup.
+              Predictions shown below are deterministic demo/fallback responses rather than
+              trained ResNet-18 model outputs. Run <code>python train_resnet18.py</code> to train and save the checkpoint.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Interactive Workspace -->
+      <section class="workspace-grid" aria-label="Image upload and prediction results">
+        <!-- Left Card: Upload & Preview -->
+        <article class="panel neu-raised reveal-on-scroll" style="--delay: 0ms;">
+          <div class="panel-header">
+            <div>
+              <span class="panel-kicker">01 / INPUT</span>
+              <h2>Upload Image</h2>
+            </div>
+            <button type="button" class="neu-btn neu-btn-ghost" id="clearBtn" disabled>
+              Clear
+            </button>
+          </div>
+
+          <div
+            class="dropzone neu-inset"
+            id="dropzone"
+            tabindex="0"
+            role="button"
+            aria-label="Upload an image by clicking or dragging and dropping"
+          >
+            <input
+              type="file"
+              id="fileInput"
+              accept="image/png,image/jpeg,image/webp,image/bmp,image/gif"
+              hidden
+            />
+
+            <div class="dropzone-empty" id="dropzoneEmpty">
+              <div class="upload-orb neu-raised" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </div>
+              <p class="drop-primary">Drag &amp; drop an image here</p>
+              <p class="drop-secondary">or <span class="link-accent">browse from device</span> · PNG, JPG, WEBP</p>
+            </div>
+
+            <div class="preview-stage hidden" id="previewStage">
+              <div class="preview-frame neu-raised-sm">
+                <img id="previewImg" alt="Selected image preview" />
+              </div>
+              <div class="preview-meta">
+                <span class="meta-chip neu-raised-sm" id="fileNameChip">image.png</span>
+                <span class="meta-chip neu-raised-sm mono" id="fileSizeChip">— × —</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-actions">
+            <button type="button" class="neu-btn neu-btn-primary" id="predictBtn" disabled>
+              <span class="btn-spinner hidden" id="btnSpinner" aria-hidden="true"></span>
+              <span id="predictBtnLabel">Run Classification</span>
+            </button>
+          </div>
+
+          <p class="error-inline hidden" id="errorInline" role="alert"></p>
+        </article>
+
+        <!-- Right Card: Prediction Results -->
+        <article class="panel neu-raised reveal-on-scroll" style="--delay: 110ms;">
+          <div class="panel-header">
+            <div>
+              <span class="panel-kicker">02 / OUTPUT</span>
+              <h2>Prediction Analysis</h2>
+            </div>
+            <span class="mode-tag neu-inset-sm" id="resultModeTag">Awaiting Input</span>
+          </div>
+
+          <!-- Placeholder state before first prediction -->
+          <div class="result-placeholder" id="resultPlaceholder">
+            <div class="placeholder-ring neu-inset" aria-hidden="true">
+              <div class="placeholder-core neu-raised-sm">AI / REAL</div>
+            </div>
+            <p class="placeholder-title">Ready for inference</p>
+            <p class="placeholder-copy">
+              Upload an image and click <strong>Run Classification</strong> to inspect predicted
+              label, confidence score, and class probabilities.
+            </p>
+          </div>
+
+          <!-- Active result state -->
+          <div class="result-content hidden" id="resultContent">
+            <div class="verdict-row">
+              <div class="verdict-card neu-inset">
+                <span class="verdict-caption">Predicted Label</span>
+                <div class="verdict-badge-wrap">
+                  <span class="verdict-label" id="predictedLabel">—</span>
+                  <span class="fallback-pill hidden" id="resultFallbackPill">DEMO FALLBACK</span>
+                </div>
+              </div>
+
+              <div class="confidence-card neu-inset">
+                <div class="ring-wrap">
+                  <svg class="confidence-ring" viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="ring-track" cx="60" cy="60" r="50" />
+                    <circle class="ring-fill" id="confidenceArc" cx="60" cy="60" r="50" />
+                  </svg>
+                  <div class="ring-center">
+                    <span class="confidence-value mono" id="confidenceValue">0.0%</span>
+                    <span class="confidence-sub">Confidence</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="prob-section">
+              <div class="prob-header">
+                <span>Class Probabilities</span>
+                <span class="mono prob-map-hint">0: FAKE · 1: REAL</span>
+              </div>
+
+              <div class="prob-row">
+                <div class="prob-label-line">
+                  <span class="prob-name">
+                    <span class="dot dot-fake"></span>
+                    FAKE (AI-Generated)
+                  </span>
+                  <span class="prob-num mono" id="probFakeText">0.00%</span>
+                </div>
+                <div class="prob-track neu-inset-sm">
+                  <div class="prob-fill prob-fill-fake" id="probFakeBar"></div>
+                </div>
+              </div>
+
+              <div class="prob-row">
+                <div class="prob-label-line">
+                  <span class="prob-name">
+                    <span class="dot dot-real"></span>
+                    REAL (Authentic)
+                  </span>
+                  <span class="prob-num mono" id="probRealText">0.00%</span>
+                </div>
+                <div class="prob-track neu-inset-sm">
+                  <div class="prob-fill prob-fill-real" id="probRealBar"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="telemetry-strip neu-inset-sm" id="telemetryStrip">
+              <span class="mono" id="telemetryText">Input: 32×32 RGB · Model: ResNet-18</span>
+            </div>
+
+            <div class="estimate-note neu-raised-sm" id="estimateNote">
+              <span class="note-icon" aria-hidden="true">i</span>
+              <p id="estimateNoteText">
+                Predictions are model estimates and should not be treated as definitive forensic proof.
+              </p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Below-the-fold Architecture & Pipeline Cards (Minimal Scroll Animations) -->
+      <section class="details-section" aria-label="Model pipeline details">
+        <div class="section-heading reveal-on-scroll">
+          <span class="panel-kicker">PIPELINE OVERVIEW</span>
+          <h2>Aligned with Training Preprocessing</h2>
+        </div>
+
+        <div class="details-grid">
+          <article class="detail-card neu-raised reveal-on-scroll" style="--delay: 0ms;">
+            <div class="detail-badge neu-inset-sm mono">32×32 RGB</div>
+            <h3>Exact Input Normalization</h3>
+            <p>
+              Matches <code>train_resnet18.py</code> test transforms: converts to RGB tensor and
+              applies ImageNet channel normalization
+              (<code>mean=[0.485, 0.456, 0.406]</code>, <code>std=[0.229, 0.224, 0.225]</code>).
+            </p>
+          </article>
+
+          <article class="detail-card neu-raised reveal-on-scroll" style="--delay: 120ms;">
+            <div class="detail-badge neu-inset-sm mono">ResNet-18</div>
+            <h3>CIFAR-Adapted Backbone</h3>
+            <p>
+              Reuses <code>src/models.py</code> with a 3×3 stride-1 stem convolution and
+              <code>nn.Identity()</code> maxpool so fine spatial artifacts in small images remain intact.
+            </p>
+          </article>
+
+          <article class="detail-card neu-raised reveal-on-scroll" style="--delay: 240ms;">
+            <div class="detail-badge neu-inset-sm mono">0: FAKE · 1: REAL</div>
+            <h3>ImageFolder Class Mapping</h3>
+            <p>
+              Uses alphabetical <code>ImageFolder</code> indexing (<code>FAKE → 0</code>,
+              <code>REAL → 1</code>) and runs inference under <code>eval()</code> with
+              <code>torch.no_grad()</code>.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer reveal-on-scroll">
+      <p>CIFAKE AI Detection · FastAPI + PyTorch ResNet-18 · Predictions are probabilistic model estimates.</p>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -12,3 +12,7 @@ joblib
 streamlit
 gradio
 kaggle
+fastapi
+uvicorn
+python-multipart
+pillow
