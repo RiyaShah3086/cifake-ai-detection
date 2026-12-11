@@ -77,8 +77,7 @@ def get_resnet18(num_classes=2, pretrained=True):
         bias=False
     )
 
-    # Remove the large-image max pooling operation.
-    model.maxpool = nn.Identity()
+    
 
     # Replace final layer for REAL/FAKE classification.
     model.fc = nn.Linear(model.fc.in_features, num_classes)
