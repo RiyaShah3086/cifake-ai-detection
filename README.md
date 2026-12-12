@@ -88,7 +88,7 @@ python src/features.py
 ### 2. Train Deep Learning Classifier (ResNet18)
 Fine-tunes a pre-trained ResNet18 backbone on CIFAKE and saves the best checkpoint to `saved_models/best_resnet18_cifake.pth`:
 ```bash
-python src/models.py --epochs 10 --batch-size 64
+python src/models.py --epochs 5 --batch-size 64
 ```
 
 ### 3. Launch the Interactive Web Demo
@@ -131,13 +131,3 @@ Models are evaluated on the held-out 20,000-image CIFAKE test split using:
 | **Member 2** | Deep Learning Lead | Custom CNN baseline, ResNet18 fine-tuning, training loss/accuracy curves |
 | **Member 3** | Explainability & UI Lead | Grad-CAM visual heatmaps, Streamlit/Gradio web interface, presentation & docs |
 
----
-
-## Roadmap
-
-- [x] Repository setup and dataset ingestion pipeline
-- [x] Classical ML baselines (FFT + Random Forest / SVM)
-- [x] Deep transfer learning classifier (ResNet18)
-- [x] Grad-CAM explainability and interactive prototype UI
-- [ ] Cross-dataset generalization testing on high-resolution images (FFHQ, Midjourney)
-- [ ] Vision Transformer (ViT) architecture comparison
